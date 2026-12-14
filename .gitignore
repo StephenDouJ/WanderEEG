@@ -1,0 +1,52 @@
+*
+!/experiment/
+!/experiment/experiment 1/
+!/experiment/experiment 2/
+!/experiment/experiment 3/
+!/model/
+!/results/
+!/tools/
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/SHA256SUMS
+!/experiment/experiment 1/benchmark.py
+!/experiment/experiment 1/entropy.py
+!/experiment/experiment 1/fold.csv
+!/experiment/experiment 1/fold_profile.csv
+!/experiment/experiment 1/kam.py
+!/experiment/experiment 1/paired_intervals.csv
+!/experiment/experiment 1/pooled.csv
+!/experiment/experiment 1/svm.py
+!/experiment/experiment 1/task.csv
+!/experiment/experiment 2/equal_person.csv
+!/experiment/experiment 2/pair_auc.csv
+!/experiment/experiment 2/report_odds.csv
+!/experiment/experiment 2/within.py
+!/experiment/experiment 3/alpha.png
+!/experiment/experiment 3/attenuation.csv
+!/experiment/experiment 3/constant_half.csv
+!/experiment/experiment 3/effects.csv
+!/experiment/experiment 3/p3.png
+!/experiment/experiment 3/physiology.py
+!/experiment/experiment 3/reliance.csv
+!/experiment/experiment 3/reliance.py
+!/experiment/experiment 3/response_sensitivity.csv
+!/experiment/experiment 3/scalp_by_task.csv
+!/experiment/experiment 3/sensitivity.csv
+!/model/__init__.py
+!/model/backbone.py
+!/model/base.json
+!/model/networks.safetensors
+!/model/readouts.json
+!/model/reports.py
+!/model/representation.py
+!/model/spectral.py
+!/model/tac_mw.py
+!/model/training.py
+!/main.py
+!/requirements.txt
+!/results/predictions.csv
+!/tools/fetch.py
+!/tools/prepare.py
+!/verify.py

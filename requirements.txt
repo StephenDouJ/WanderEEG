@@ -1,0 +1,16 @@
+numpy==2.3.4
+scipy==1.16.2
+pandas==3.0.0
+scikit-learn==1.5.2
+matplotlib==3.11.2
+threadpoolctl==3.8.0
+mne==1.10.1
+torch==2.7.1
+transformers==4.57.1
+huggingface-hub==0.36.2
+safetensors==0.8.0
+einops==0.8.1
+requests==2.34.2
+imbalanced-learn==0.12.4
+PyWavelets==1.10.0
+fooof==1.1.1
