@@ -168,7 +168,7 @@ def contrast(label, model, scope, marker, y, s, original, target, control):
 
 
 def study():
-    from physiology import holm
+    from physiology import adjust_fwer
 
     X, a, names = data()
     outputs = []
@@ -252,7 +252,7 @@ def study():
             )
         print("Perturbation:", marker, flush=True)
     main = [r for r in outputs[first:] if r["scope"] == "VS" and r["marker"] in TESTS[:4]]
-    for row, adj in zip(main, holm([r["p"] for r in main])):
+    for row, adj in zip(main, adjust_fwer([r["p"] for r in main])):
         row["holm"] = adj
     csv("reliance", outputs)
     csv("reliance_by_person", subjects)

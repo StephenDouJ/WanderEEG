@@ -113,11 +113,13 @@ def measure(x, clock=CLOCK):
     return cols
 
 
-def benjamini(p):
+def adjust_fdr(p):
+    """Benjamini–Hochberg adjustment for the false discovery rate."""
     return stats.false_discovery_control(np.asarray(p), method="bh")
 
 
-def holm(p):
+def adjust_fwer(p):
+    """Holm adjustment for the family-wise error rate."""
     p = np.asarray(p)
     i = np.argsort(p)
     q = np.zeros(len(p))
@@ -236,10 +238,10 @@ def effects(report):
     pooled = rows.contrast.eq("Pooled")
     confirm = rows.endpoint.isin(ENDPOINTS[:2])
     for mask, family, adjust in [
-        (pooled & confirm, "Primary Holm (2)", holm),
-        (pooled & ~confirm, "Secondary BH (5)", benjamini),
-        (rows.contrast.eq("VS-SART"), "Interactions BH (7)", benjamini),
-        (rows.contrast.isin(["SART", "VS"]), "By task BH (14)", benjamini),
+        (pooled & confirm, "Primary Holm (2)", adjust_fwer),
+        (pooled & ~confirm, "Secondary BH (5)", adjust_fdr),
+        (rows.contrast.eq("VS-SART"), "Interactions BH (7)", adjust_fdr),
+        (rows.contrast.isin(["SART", "VS"]), "By task BH (14)", adjust_fdr),
     ]:
         rows.loc[mask, "family"] = family
         rows.loc[mask, "adjusted_p"] = adjust(rows.loc[mask, "p"])
@@ -274,7 +276,7 @@ def sensitivity(r):
             )
     frame = pd.DataFrame(rows)
     frame["adjusted_p"] = np.nan
-    frame.loc[2:, "adjusted_p"] = benjamini(frame.loc[2:, "p"])
+    frame.loc[2:, "adjusted_p"] = adjust_fdr(frame.loc[2:, "p"])
     frame.to_csv(OUT / "sensitivity.csv", index=False)
     return frame
 
@@ -331,7 +333,7 @@ def response_sensitivity(r):
                         )
                     )
     frame = pd.DataFrame(rows)
-    frame["exploratory_BH_18"] = benjamini(frame.p)
+    frame["exploratory_BH_18"] = adjust_fdr(frame.p)
     frame.to_csv(OUT / "response_sensitivity.csv", index=False)
     print(pd.DataFrame(support).to_string(index=False), flush=True)
     print(frame.to_string(index=False), flush=True)
@@ -345,14 +347,14 @@ def maps(x, names, join, values, main, rows):
 
     pz = names.index("Pz")
     erp = frame(join(x[:, pz].astype(float)), dict(ms=CLOCK * 1000))
-    erp["adjusted_p"] = benjamini(erp.p)
+    erp["adjusted_p"] = adjust_fdr(erp.p)
     mask = (CLOCK >= 0.25) & (CLOCK < 0.6)
     assert np.isclose(erp.estimate[mask].mean(), rows.estimate.iloc[0])
     erp.to_csv(OUT / "erp_Pz.csv", index=False)
     scalp = pd.concat(
         [frame(join(values[k]), dict(channel=names, endpoint=k)) for k in ENDPOINTS], ignore_index=True
     )
-    scalp["adjusted_p"] = benjamini(scalp.p)
+    scalp["adjusted_p"] = adjust_fdr(scalp.p)
     scalp.to_csv(OUT / "scalp.csv", index=False)
     # Correct across all 32 × 14 × 30 cells, including electrodes omitted from the plot.
     centers = (CLOCK[:233:8] + CLOCK[127::8]) / 2
@@ -365,7 +367,7 @@ def maps(x, names, join, values, main, rows):
         y = join(np.log(p[:, :, band].astype(np.float64)).reshape(len(x), -1))
         tf.append(frame(y, dict(channel=name, ms=ti.ravel(), Hz=fi.ravel())))
     tf = pd.concat(tf, ignore_index=True)
-    tf["adjusted_p"] = benjamini(tf.p)
+    tf["adjusted_p"] = adjust_fdr(tf.p)
     tf.to_csv(OUT / "time_frequency.csv", index=False)
     return erp, scalp, tf
 
@@ -397,7 +399,7 @@ def map_series(report, join, values, names, rows):
         np.testing.assert_allclose(k.VS - k.SART, k["VS-SART"], atol=1e-9)
     # The 192 exploratory electrode contrasts form a separate family.
     more = tab.contrast != "Pooled"
-    tab.loc[more, "bh_additional_192"] = benjamini(tab.loc[more, "p"])
+    tab.loc[more, "bh_additional_192"] = adjust_fdr(tab.loc[more, "p"])
     tab.to_csv(OUT / "scalp_by_task.csv", index=False)
     return tab
 

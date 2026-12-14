@@ -18,12 +18,12 @@ from benchmark import ROOT, data, save
 
 FS = 256
 TIME = (np.arange(360) - 102) * 1000 / FS
-JIN = ROOT / "upstream/Jin2019/code_matlab"
+MARKER_DIR = ROOT / "upstream/Jin2019/code_matlab"
 GRIDS = {"Jin": ([-3, 0, 3, 6], [-12, -8, -5, -2]), "Groot": ([-1, 2, 5, 8], [-12, -8, -5, -2])}
 SIZES = [4, 8, 16, 32, 64, 92]
 
 
-def jin_peak(x, spec):
+def wavelet_peak(x, spec):
     """compute_Wst.m + local_peak.m. One extra cell on each side for regional comparisons."""
 
     def axis(low, high):
@@ -50,11 +50,11 @@ def jin_peak(x, spec):
     return out
 
 
-def jin(x, names):
+def erp_and_phase_features(x, names):
     from mne.channels.interpolation import _make_interpolation_matrix
 
-    marker = loadmat(JIN / "pars_marker.mat", simplify_cells=True)
-    chanlocs = loadmat(JIN / "pars.mat", simplify_cells=True)["chanlocs"]
+    marker = loadmat(MARKER_DIR / "pars_marker.mat", simplify_cells=True)
+    chanlocs = loadmat(MARKER_DIR / "pars.mat", simplify_cells=True)["chanlocs"]
     mapping = dict(loadmat(ROOT / "upstream/MW_EEG_CNN/code_matlab/bs2is.mat", simplify_cells=True)["bs2is"])
     xyz = {mapping[c["labels"]].lower(): [c[k] for k in "XYZ"] for c in chanlocs if c["labels"] in mapping}
     ids = marker["bands"][0]["chans"].astype(int).tolist()
@@ -71,7 +71,7 @@ def jin(x, names):
     for erp in marker["erps"]:
         for ch in np.atleast_1d(erp["chans"]):
             jj = ids.index(ch)
-            feats = jin_peak(z[:, jj], erp)
+            feats = wavelet_peak(z[:, jj], erp)
             missing[erp["name"] + "_" + sensors[jj]] = int((feats[:, 1] == 0).sum())
             features.append(feats)
     for band in marker["bands"]:
@@ -107,7 +107,7 @@ def jin(x, names):
     )
 
 
-def groot(x, names):
+def regional_erp_features(x, names):
     regions = [["O1", "Oz", "O2"], ["P7", "PO3", "PO4", "P8"], ["P3", "Pz", "P4"], ["F3", "Fz", "F4"]]
     z = np.stack([x[:, [names.index(n) for n in r]].mean(axis=1, dtype=float) for r in regions], 1)
     z -= z[:, :, (TIME >= -100) & (TIME < 0)].mean(2, keepdims=True)
@@ -128,7 +128,7 @@ def groot(x, names):
     )
 
 
-def polychroni(x, names):
+def bandpower_features(x, names):
     # Seven-cycle Hann kernels at 50 ms intervals.
     t = np.arange(360) / FS
     cols, widths = [], {}
@@ -246,7 +246,12 @@ def inner(name, z, y, folds, f, k, best=None):
 
 
 def run(name, x, a, names, cached=None):
-    z, cfg = {"Jin": jin, "Polychroni": polychroni, "Groot": groot}[name](x, names)
+    extractors = {
+        "Jin": erp_and_phase_features,
+        "Polychroni": bandpower_features,
+        "Groot": regional_erp_features,
+    }
+    z, cfg = extractors[name](x, names)
     assert np.isfinite(z).all()
     z = personal_representation(name, z, a, cfg)
     y, folds = a[:, 8].astype(int), a[:, 9].astype(int)

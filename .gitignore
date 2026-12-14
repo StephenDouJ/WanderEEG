@@ -14,9 +14,9 @@
 !/experiment/experiment 1/entropy.py
 !/experiment/experiment 1/fold.csv
 !/experiment/experiment 1/fold_profile.csv
-!/experiment/experiment 1/kam.py
 !/experiment/experiment 1/paired_intervals.csv
 !/experiment/experiment 1/pooled.csv
+!/experiment/experiment 1/spectral_cnn.py
 !/experiment/experiment 1/svm.py
 !/experiment/experiment 1/task.csv
 !/experiment/experiment 2/equal_person.csv

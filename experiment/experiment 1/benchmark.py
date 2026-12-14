@@ -83,7 +83,7 @@ def save(name, score, kind, cfg):
     print(name, kind, "saved", len(v), "AUC", roc_auc_score(A[:, 8], v), flush=True)
 
 
-def roamm():
+def fit_bandpower_forest():
     # Source: Glass Brain Lab (2025), MIT, see upstream/ROAMM/LICENSE.
     import ast
     from sklearn.base import clone
@@ -435,9 +435,15 @@ def profiles():
 if __name__ == "__main__":
     import argparse
 
+    commands = {
+        "aggregate": aggregate,
+        "profiles": profiles,
+        "roamm": fit_bandpower_forest,
+        "retrain_base": retrain_base,
+    }
     cli = argparse.ArgumentParser()
-    cli.add_argument("command", choices=["aggregate", "profiles", "roamm", "retrain_base"])
+    cli.add_argument("command", choices=commands)
     cmd = cli.parse_args().command
     if cmd != "profiles" and A is None:
         cli.error("Run tools/prepare.py first.")
-    globals()[cmd]()
+    commands[cmd]()

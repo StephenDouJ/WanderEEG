@@ -58,7 +58,7 @@ def spectrum():
     del X, x, fft
     assert ps.min() > 0
     ps = ps.reshape(-1, 27)
-    cache = OUT / "Kam_features.npz"
+    cache = OUT / "spectral_cnn_features.npz"
     n = 0
     v = np.empty_like(ps)
     bad = []
@@ -104,7 +104,7 @@ def train(x, bad):
     folds = []
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-    with (OUT / "Kam_training.csv").open("w", newline="") as file:
+    with (OUT / "spectral_cnn_training.csv").open("w", newline="") as file:
         csv = writer(file)
         csv.writerow(["fold", "epoch", "train_cross_entropy", "train_acc", "batches", "seconds"])
         for f in range(5):

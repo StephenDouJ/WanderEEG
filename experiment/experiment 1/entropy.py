@@ -60,7 +60,7 @@ def patterns(z, m, full):
     yield hist(fd, 11 ** (m - 1))
 
 
-def features(x, chen):
+def features(x, extended):
     x = np.ascontiguousarray(x, dtype=np.float64)
     waves = pywt.wavedec(x, "db4", mode="symmetric", level=5, axis=1)
     vals = {}
@@ -69,15 +69,15 @@ def features(x, chen):
     def multi(z, key, m):
         # A single pattern has zero entropy.
         lengths[key] = dict(samples=z.shape[1], embedding=m, patterns={})
-        for s in range(1, min(20 if chen else 10, z.shape[1] // (m + 1)) + 1):
+        for s in range(1, min(20 if extended else 10, z.shape[1] // (m + 1)) + 1):
             n = z.shape[1] // s
             w = z[:, : n * s].reshape(len(z), n, s).mean(2)
             lengths[key]["patterns"][s] = n - m + 1
-            for kind, value in zip(("MPE", "MDE", "MFDE"), patterns(w, m, chen)):
-                vals[f"{key}_{kind}_{s}"] = value if chen else value / np.log(2)
+            for kind, value in zip(("MPE", "MDE", "MFDE"), patterns(w, m, extended)):
+                vals[f"{key}_{kind}_{s}"] = value if extended else value / np.log(2)
 
     multi(x, "raw", 3)
-    if chen:
+    if extended:
         dx = np.diff(x, axis=1)
         sd, sd1, sd2 = [z.std(1) for z in (x, dx, np.diff(dx, axis=1))]
         vals.update(
@@ -111,16 +111,16 @@ def features(x, chen):
     return mat, list(vals), lengths
 
 
-def chen_rf(seed):
+def entropy_forest(seed):
     return RF(n_estimators=700, max_depth=12, max_features="sqrt", random_state=seed, n_jobs=8)
 
 
-def chen(X, a, names):
+def fit_two_channel_forest(X, a, names):
     y, fold = a[:, 8], a[:, 9]
     all_features = {}
     selected = np.array([names.index("T7"), names.index("Fp2")])
     for k in selected:
-        x, labels, lengths = features(X[:, k], True)
+        x, labels, lengths = features(X[:, k], extended=True)
         all_features[k] = x
     hist = []
     score = np.full(len(y), np.nan)
@@ -132,9 +132,9 @@ def chen(X, a, names):
         corr = np.corrcoef(x[tr][:, valid].T)
         _, comp = connected_components(corr > 0.9, directed=False)
         keep = valid[np.unique(comp, return_index=True)[1]]
-        rf = chen_rf(36 + f).fit(x[tr][:, keep], y[tr])
+        rf = entropy_forest(36 + f).fit(x[tr][:, keep], y[tr])
         top = keep[np.argsort(-rf.feature_importances_, kind="stable")[:40]]
-        rf = chen_rf(36 + f).fit(x[tr][:, top], y[tr])
+        rf = entropy_forest(36 + f).fit(x[tr][:, top], y[tr])
         score[~tr] = rf.predict_proba(x[~tr][:, top])[:, 1]
         hist.append(
             dict(
@@ -196,7 +196,7 @@ class MRMR:
         return x[:, self.selected_indices_]
 
 
-def tang(X, a, names):
+def fit_multichannel_forest(X, a, names):
     from imblearn.over_sampling import SMOTE
     from sklearn import metrics
     import imblearn
@@ -227,7 +227,7 @@ def tang(X, a, names):
     parts = []
     columns = []
     for k, c in enumerate(names):
-        z, labels, lengths = features(X[:, k], False)
+        z, labels, lengths = features(X[:, k], extended=False)
         parts.append(z)
         columns.extend([c + "_" + j for j in labels])
     order = [k * 14 + j for js in (range(10), range(10, 14)) for k in range(len(names)) for j in js]
@@ -290,4 +290,4 @@ def tang(X, a, names):
 if __name__ == "__main__":
     input_data = data()
     for model in sys.argv[1:] or ["Tang", "Chen"]:
-        {"Chen": chen, "Tang": tang}[model](*input_data)
+        {"Chen": fit_two_channel_forest, "Tang": fit_multichannel_forest}[model](*input_data)
