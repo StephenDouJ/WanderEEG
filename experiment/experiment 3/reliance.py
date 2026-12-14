@@ -11,7 +11,7 @@ from sklearn.metrics import roc_auc_score
 from physiology import OUT, ROOT, data, timeline, CLOCK
 
 sys.path.insert(0, str(ROOT / "model"))
-from tac_mw import TACMWReadout, ROUTES
+from wandereeg import WanderEEGReadout, ROUTES
 
 TESTS = ["P3", "Alpha", "Theta", "Posterior", "Global alpha"]
 VOLTAGE_AND_SPECTRUM = "voltage and spectral features"
@@ -181,7 +181,7 @@ def study():
 
     with np.load(OUT.parent / "experiment 1/scores.npz") as z:
         assert np.array_equal(z["trials"], a)
-        logits = {m: logit(z["scores"][:, z["models"].tolist().index(m)]) for m in ("META", "Base", "TAC-MW")}
+        logits = {m: logit(z["scores"][:, z["models"].tolist().index(m)]) for m in ("META", "Base", "WanderEEG")}
     assert np.isfinite(np.array(list(logits.values()))).all()
     matches = donor_match(X, a, names)
     for model, z in logits.items():
@@ -202,10 +202,10 @@ def study():
                     z[u[mask]],
                     z[v[mask]],
                 )
-    readout = TACMWReadout(a, names)
+    readout = WanderEEGReadout(a, names)
     raw = readout.waveform_contributions(X)
     sart = readout.direction_mask & ~readout.vs
-    eta = logits["TAC-MW"]
+    eta = logits["WanderEEG"]
     traces = dict(original=eta, paths=np.array(ROUTES), increment=raw)
     scales = []
     first = len(outputs)
@@ -241,7 +241,7 @@ def study():
         for scope, mask in groups:
             add(
                 "waveform perturbation",
-                "TAC-MW",
+                "WanderEEG",
                 scope,
                 marker,
                 a[mask, 8],
@@ -335,7 +335,7 @@ def figure():
 
 def sensitivity():
     X, a, names = data()
-    readout = TACMWReadout(a, names)
+    readout = WanderEEGReadout(a, names)
     mask = readout.vs
     with np.load(OUT / "path_changes.npz") as h:
         eta = h["original"]
@@ -400,7 +400,7 @@ def sensitivity():
         for label, start in [(VOLTAGE_AND_SPECTRUM, 1), (SPECTRUM, 2)]:
             new = [eta + p[:, start:].sum(1) for p in parts]
             row, sub = contrast(
-                label, "TAC-MW", "VS", level, y, a[mask, 0], eta[mask], new[0][mask], new[1][mask]
+                label, "WanderEEG", "VS", level, y, a[mask, 0], eta[mask], new[0][mask], new[1][mask]
             )
             row["dominant_windows_target"] = int((abs(new[0][mask] - eta[mask]) > 1).sum())
             row["dominant_contribution"] = (

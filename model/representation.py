@@ -1,4 +1,4 @@
-"""Window encoder and electrode coordinates for TAC-MW."""
+"""Window encoder and electrode coordinates for WanderEEG."""
 
 import hashlib
 

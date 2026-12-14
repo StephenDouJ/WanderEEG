@@ -1,16 +1,16 @@
-# Task-Aware EEG Decoding of Mind Wandering
+# WanderEEG: EEG Decoding of Mind Wandering across Cognitive Tasks
 
-TAC-MW uses a short EEG segment and the current task to predict whether a held-out participant will report mind wandering at the next thought probe.
+WanderEEG uses a short EEG segment and the current task to predict whether a participant will report mind wandering at the next thought probe.
 
-The model learns a shared EEG score across the Sustained Attention to Response Task (SART) and visual search (VS). A task-specific correction adjusts this score before the model converts it to a probability.
+The model combines a shared EEG score with a task-specific adjustment. Each training fold includes both the Sustained Attention to Response Task (SART) and visual search (VS). We evaluate the model on new participants performing the same two tasks.
 
 ## Requirements and installation
 
 Requirements include Git, Python 3.12 and the packages in [requirements.txt](requirements.txt).
 
 ```sh
-git clone https://github.com/StephenDouJ/TAC-MW.git
-cd TAC-MW
+git clone https://github.com/StephenDouJ/WanderEEG.git
+cd WanderEEG
 python -m venv .venv
 ```
 
@@ -85,4 +85,4 @@ Each row shows the within-participant EEG contrast (mind wandering minus task-re
 
 ## Copyright
 
-© 2026 The TAC-MW authors. Third-party data, code and weights belong to their respective owners.
+© 2026 The WanderEEG authors. Third-party data, code and weights belong to their respective owners.

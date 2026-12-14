@@ -49,7 +49,7 @@ def route_mean(ids, values):
     return torch.stack([values[p] for p in combinations(ids, 2)]).mean(0)
 
 
-class TACMWReadout:
+class WanderEEGReadout:
     """Task-specific corrections for participant-disjoint folds.
 
     links[:, 2] encodes SART (0) or visual search (1). links[:, 9] holds the fold.

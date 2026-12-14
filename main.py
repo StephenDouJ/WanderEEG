@@ -1,4 +1,4 @@
-"""Run TAC-MW on the held-out participants in Study A."""
+"""Run WanderEEG on the held-out participants in Study A."""
 
 import argparse
 import itertools
@@ -16,7 +16,7 @@ import torch
 from torch import nn
 from safetensors.torch import load_file
 
-from model import TACMWReadout
+from model import WanderEEGReadout
 from model import backbone as net
 
 ROOT = Path(__file__).resolve().parent
@@ -139,7 +139,7 @@ def infer(x, design, names, cache):
                 branch = module[:-1] if name == "encoder" else module
                 batches.append(torch.cat([branch(v) for v in eeg.split(120)]))
             group[pair] = torch.stack(batches)
-    readout = TACMWReadout(design, names)
+    readout = WanderEEGReadout(design, names)
     return readout.forward(x, eta, hidden, tree, channels, single, pools), expit(eta)
 
 
@@ -170,7 +170,7 @@ def main():
     scores = ROOT / "results/predictions.csv"
     header = scores.open(encoding="utf8").readline().strip().split(",")
     expected = np.loadtxt(
-        scores, delimiter=",", skiprows=1, usecols=[header.index("Base"), header.index("TAC-MW")]
+        scores, delimiter=",", skiprows=1, usecols=[header.index("Base"), header.index("WanderEEG")]
     )
     pred = prediction > 0.5
     error = np.abs(prediction - expected[:, 1])

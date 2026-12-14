@@ -125,7 +125,7 @@ def pair_results(a, models, score, reference):
     by_person = pd.DataFrame(subject, columns=models)
     by_person.insert(0, "n_pairs", local_count[valid].astype(int))
     by_person.insert(0, "person", persons[valid])
-    by_person["TAC_MW_minus_Base"] = by_person["TAC-MW"] - by_person.Base
+    by_person["WanderEEG_minus_Base"] = by_person["WanderEEG"] - by_person.Base
     by_person.to_csv(OUT / "person_auc.csv", index=False)
     v = freq[:, valid] @ subject / freq[:, valid].sum(1, keepdims=True)
     equal = []
@@ -493,7 +493,7 @@ def figure(pairs, by_person, odds):
         0.956,
         "B",
         "Contribution to the overall gain",
-        "TAC-MW minus Base   ·   Weighted change in percentage points",
+        "WanderEEG minus Base   ·   Weighted change in percentage points",
     )
     a = forest([0.194, 0.554, 0.249, 0.318], [45, 50, 55, 60, 65, 70], (44, 72), 50)
     b = forest([0.682, 0.554, 0.226, 0.318], [0, 1, 2, 3], (-0.13, 3.6), 0)
@@ -502,15 +502,15 @@ def figure(pairs, by_person, odds):
         ax.axhspan(-0.46, 0.46, color="#E7F3F1", zorder=-6)
     labs = ["Different tasks", "Different people", "Different visits", "Same context", "Overall"]
     aa = pairs[pairs.model == "Base"].sort_values("layer")
-    bb = pairs[pairs.model == "TAC-MW"].sort_values("layer")
+    bb = pairs[pairs.model == "WanderEEG"].sort_values("layer")
     label(a, 1.07, 4.85, "Base", cool, True, ha="center", fs=9.4)
-    label(a, 1.27, 4.85, "TAC-MW", teal, True, ha="center", fs=9.4)
+    label(a, 1.32, 4.85, "WanderEEG", teal, True, ha="center", fs=9.4)
     label(b, -0.175, 4.85, "Pair share", muted, True, ha="center", fs=9.4)
     label(b, 1.20, 4.85, "Gain", muted, True, ha="right", fs=9.4)
     for j, (u, v) in enumerate(zip(aa.itertuples(), bb.itertuples())):
         y = 4 - j
         label(a, -0.71, y, labs[j], ink, j == 4, fs=10.45)
-        for r, off, col, m, xc in [(u, 0.135, cool, "s", 1.07), (v, -0.135, teal, "o", 1.27)]:
+        for r, off, col, m, xc in [(u, 0.135, cool, "s", 1.07), (v, -0.135, teal, "o", 1.32)]:
             dot(a, r.auc * 100, 100 * r.auc_lo, 100 * r.auc_hi, y + off, col, m)
             label(a, xc, y, f"{r.auc*100:.2f}", col, j == 4, "center", 10.15)
         label(b, -0.175, y, f"{100*v.weight:.2f}%", muted, j == 4, "center", 10.15)
@@ -535,7 +535,7 @@ def figure(pairs, by_person, odds):
     c.tick_params(which="minor", length=0)
     c.set_ylim(-0.55, 2.55)
     c.axhspan(-0.45, 0.45, color="#E7F3F1", zorder=-6)
-    for j, mod in enumerate(["META", "Base", "TAC-MW"]):
+    for j, mod in enumerate(["META", "Base", "WanderEEG"]):
         label(c, -0.28, 2 - j, mod, ink, j == 2, fs=10.45)
         for fam, term, dy, col, mk in [
             ("mixed", "between", 0.22, ink, "s"),
@@ -552,7 +552,7 @@ def figure(pairs, by_person, odds):
         f.add_artist(Line2D([x], [0.378], transform=f.transFigure, marker=mk, color=col, ms=5.2))
         f.text(x + 0.011, 0.378, lab, va="center", fontsize=9.6, color=col)
     d = f.add_axes([0.624, 0.118, 0.355, 0.233])
-    dif = np.sort((by_person["TAC-MW"] - by_person.Base).to_numpy() * 100)
+    dif = np.sort((by_person["WanderEEG"] - by_person.Base).to_numpy() * 100)
     d.axhline(0, color="#728598", lw=0.9, zorder=1)
     d.bar(np.arange(len(dif)), dif, width=0.78, color=np.where(dif > 0, teal, rust), zorder=2)
     d.set(ylim=(-8.65, 8.65), xlim=(-1, 30), xticks=[], yticks=[-8, -4, 0, 4, 8])

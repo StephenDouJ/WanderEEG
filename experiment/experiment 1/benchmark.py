@@ -35,7 +35,7 @@ MODELS = [
     "Tang",
     "ROAMM",
     "Base",
-    "TAC-MW",
+    "WanderEEG",
 ]
 
 
@@ -321,7 +321,7 @@ def aggregate():
         csv(all_df[all_df.group == group], group + ".csv")
     stats = []
     for model, p, b in zip(MODELS, point, boots):
-        for comparison, px, bx in [("estimate", p, b), ("TAC-MW minus method", point[-1] - p, boots[-1] - b)]:
+        for comparison, px, bx in [("estimate", p, b), ("WanderEEG minus method", point[-1] - p, boots[-1] - b)]:
             lo, hi = np.quantile(bx, [0.025, 0.975], axis=0)
             for j, key in enumerate(KEYS):
                 stats.append(
@@ -385,7 +385,7 @@ def profiles():
             "Tang 2025",
             "ROAMM",
             "Base",
-            "TAC-MW",
+            "WanderEEG",
         ],
     )
     ax.set_xticks(range(7), ["Fold 1", "Fold 2", "Fold 3", "Fold 4", "Fold 5", "Within", "Pooled"])

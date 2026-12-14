@@ -1,1 +1,1 @@
-from .tac_mw import TACMWReadout, ROUTES
+from .wandereeg import WanderEEGReadout, ROUTES

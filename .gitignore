@@ -42,7 +42,7 @@
 !/model/reports.py
 !/model/representation.py
 !/model/spectral.py
-!/model/tac_mw.py
+!/model/wandereeg.py
 !/model/training.py
 !/main.py
 !/requirements.txt

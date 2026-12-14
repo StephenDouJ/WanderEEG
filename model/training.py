@@ -644,7 +644,7 @@ def joint_minimax(eta, z, y, averages):
                 else:
                     hi = lam
             else:
-                raise ValueError(f"TAC-MW dual did not converge: {gap}, {residual}") from exc
+                raise ValueError(f"WanderEEG dual did not converge: {gap}, {residual}") from exc
     return joint, *single
 
 
