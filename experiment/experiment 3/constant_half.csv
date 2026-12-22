@@ -1,3 +1,3 @@
-arm,n,one_constant_half,abs_logit_change_gt_1,one_constant_half_and_change_gt_1,max_abs_logit_change_other_windows
+﻿arm,n,one_constant_half,abs_logit_change_gt_1,one_constant_half_and_change_gt_1,max_abs_logit_change_other_windows
 target,2636,278,234,234,0.27606743261
 control,2636,33,29,29,0.11562584833

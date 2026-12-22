@@ -50,3 +50,14 @@
 !/tools/fetch.py
 !/tools/prepare.py
 !/verify.py
+!/docs/
+!/docs/architecture.png
+!/model/calibration.npz
+!/model/projections.json
+!/model/support.safetensors
+!/model/complexity.py
+!/model/correction.py
+!/model/responses.py
+!/model/geometry.py
+!/model/dynamics.py
+!/model/transport.py

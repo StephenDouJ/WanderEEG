@@ -126,7 +126,7 @@ def pair_results(a, models, score, reference):
     by_person.insert(0, "n_pairs", local_count[valid].astype(int))
     by_person.insert(0, "person", persons[valid])
     by_person["WanderEEG_minus_Base"] = by_person["WanderEEG"] - by_person.Base
-    by_person.to_csv(OUT / "person_auc.csv", index=False)
+    by_person.to_csv(OUT / "person_auc.csv", index=False, lineterminator="\n")
     v = freq[:, valid] @ subject / freq[:, valid].sum(1, keepdims=True)
     equal = []
     for i, name in enumerate(models):
@@ -136,10 +136,10 @@ def pair_results(a, models, score, reference):
         )
         summarize(r, ["auc", "difference_vs_Base"], np.c_[v[:, i], v[:, i] - v[:, reference]])
         equal.append(r)
-    pd.DataFrame(equal).to_csv(OUT / "equal_person.csv", index=False)
-    pd.DataFrame(deletion).to_csv(OUT / "leave_one_person_out.csv", index=False)
+    pd.DataFrame(equal).to_csv(OUT / "equal_person.csv", index=False, lineterminator="\n")
+    pd.DataFrame(deletion).to_csv(OUT / "leave_one_person_out.csv", index=False, lineterminator="\n")
     table = pd.DataFrame(records)
-    table.to_csv(OUT / "pair_auc.csv", index=False)
+    table.to_csv(OUT / "pair_auc.csv", index=False, lineterminator="\n")
     return table[table.subset.eq("all")], by_person
 
 
@@ -402,7 +402,7 @@ def report_results(data, models, score, kinds):
                     for suffix, val in zip(["", "_lo", "_hi"], ci):
                         row["or_" + unit + suffix] = val
                 results.append(row)
-        pd.DataFrame(results).to_csv(OUT / "report_odds.csv", index=False)
+        pd.DataFrame(results).to_csv(OUT / "report_odds.csv", index=False, lineterminator="\n")
         (OUT / "fit.json").write_text(
             json.dumps(
                 diagnostics,

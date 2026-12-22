@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from math import isfinite, isclose
+import argparse
 import csv
 import hashlib
 
@@ -14,12 +15,32 @@ def read(name):
         return list(csv.DictReader(f))
 
 
+def compare(path, scores):
+    import numpy as np
+
+    with np.load(path, allow_pickle=False) as computed:
+        for key, column in (("probability", "WanderEEG"), ("base", "Base")):
+            reference = np.array([float(row[column]) for row in scores])
+            values = computed[key]
+            if values.shape != reference.shape or not np.isfinite(values).all():
+                raise ValueError(f"Invalid predictions for {column}")
+            np.testing.assert_allclose(values, reference, atol=1e-7, rtol=0)
+            if key == "probability":
+                np.testing.assert_array_equal(values > 0.5, reference > 0.5)
+            print(f"{column} maximum error {np.max(np.abs(values - reference)):.3g}")
+
+
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--computed", type=Path, help="Check a probability archive saved by main.py")
+    args = cli.parse_args()
     for line in (ROOT / "SHA256SUMS").read_text(encoding="utf8").splitlines():
         digest, name = line.split("  ", 1)
         if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed file: {name}")
     scores = read("results/predictions.csv")
+    if args.computed:
+        compare(args.computed, scores)
     table = read("experiment/experiment 1/pooled.csv")
     pairs = {
         r["model"]: r

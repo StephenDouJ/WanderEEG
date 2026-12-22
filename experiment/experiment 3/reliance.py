@@ -19,7 +19,7 @@ SPECTRUM = "spectral features only"
 
 
 def csv(name, rows):
-    pd.DataFrame(rows).to_csv(OUT / (name + ".csv"), index=False, encoding="utf-8-sig", float_format="%.11g")
+    pd.DataFrame(rows).to_csv(OUT / (name + ".csv"), index=False, encoding="utf-8-sig", float_format="%.11g", lineterminator="\n")
 
 
 def donor_match(X, a, names):

@@ -1,8 +1,27 @@
 # WanderEEG: EEG Decoding of Mind Wandering across Cognitive Tasks
 
-WanderEEG uses a short EEG segment and the current task to predict whether a participant will report mind wandering at the next thought probe.
+WanderEEG predicts a mind-wandering report from EEG recorded before a thought probe. The two tasks are the Sustained Attention to Response Task (SART) and visual search (VS). Each fold holds out six people and includes both tasks in training. This evaluation tests transfer to new participants performing familiar tasks.
 
-The model combines a shared EEG score with a task-specific adjustment. Each training fold includes both the Sustained Attention to Response Task (SART) and visual search (VS). We evaluate the model on new participants performing the same two tasks.
+![WanderEEG model overview](docs/architecture.png)
+
+The input streams illustrate shared processing across tasks. Study A uses two tasks.
+
+### Study A results
+
+| Method | Accuracy | Balanced accuracy | AUROC | Precision | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|
+| Base | 63.013 | 58.163 | 60.422 | 52.609 | 37.247 | 43.615 |
+| **WanderEEG** | **69.291** | **66.441** | **70.876** | **61.353** | **54.150** | **57.527** |
+
+All values are percentages pooled over 5,145 held-out windows. A score above 0.5 predicts mind wandering. AUROC uses continuous scores with half credit for ties. See the [full comparison](experiment/experiment%201/pooled.csv), [fold results](experiment/experiment%201/fold.csv) and [task breakdown](experiment/experiment%201/task.csv). Model selection used this cohort, so an independent cohort is still needed to assess generalization.
+
+### How the model works
+
+1. [Shared readout](model/wandereeg.py). EEG encoders, spectral evidence and recording context provide a shared score and task-conditioned estimates.
+2. [Calibration](model/correction.py). The four training folds yield four overlapping groups of three. The model pools evidence across these groups, including response timing, phase, spatial covariance and agreement among classifiers. The [VS reference bank](model/transport.py) uses reports from source participants only.
+3. [Temporal refinement](model/dynamics.py). For SART, the model compares forward and time-reversed quadratic fits within each channel, aligns their polarity within a recording and adjusts the score using local contrasts among windows with similar probabilities.
+
+The evaluation uses unlabeled windows from the same session for normalization and local comparisons. It is an offline protocol. The supplied parameters and event-order checks are specific to Study A.
 
 ## Requirements and installation
 
@@ -53,7 +72,20 @@ python "experiment/experiment 3/reliance.py" --sensitivity
 python "experiment/experiment 3/reliance.py" --boundary
 ```
 
-### 3. Retrain the per-channel classifiers (optional)
+The third analysis includes two types of comparisons. Whole-window exchanges use the complete score. Waveform perturbations measure the voltage and spectral contributions while holding other paths fixed. They do not rerun every calibration step on perturbed EEG.
+
+### 3. Run model inference
+
+After preprocessing, use the upstream feature archive if you already have it. It contains channel classifier outputs, source-fold ensemble outputs and EEG embeddings. The repository excludes this data-derived archive and the raw recordings.
+
+```sh
+python main.py --inputs /path/to/signals.npz --save .local/computed.npz
+python verify.py --computed .local/computed.npz
+```
+
+[main.py](main.py) computes the probabilities before reading the reference scores for comparison. It reports the confusion matrix and six metrics. It fails if a WanderEEG decision changes or if any absolute score difference for WanderEEG or Base exceeds `1e-7`. With no `--inputs` argument it uses `.local/rebuilt/signals.npz`.
+
+### 4. Build upstream inputs from raw recordings
 
 After preprocessing in step 2, use an NVIDIA GPU and [PyTorch 2.7.1 for CUDA 11.8](https://pytorch.org/get-started/previous-versions/#v271). The rebuild downloads and verifies the [encoder and electrode coordinates](model/representation.py) on first use.
 
@@ -63,13 +95,11 @@ python tools/prepare.py --rebuild-inputs
 python main.py
 ```
 
-The original per-channel weights are unavailable. Rebuilding trains 960 classifiers for 200 epochs each and resumes from completed classifiers. The full retraining run has yet to be verified.
-
-`main.py` applies the released readouts to `.local/rebuilt/signals.npz` and prints the metrics. It raises an error if any classification changes or any absolute score difference exceeds `1e-7`.
+This step trains 960 classifiers for 200 epochs each and resumes from completed classifiers. The original per-channel weights are unavailable. Inference has been checked using the prepared upstream features. Reproducing those features by full retraining remains unverified and may change the scores.
 
 ## Data
 
-[Groningen Study A](https://gin.g-node.org/cyj.sci/mind_wandering_EEG) includes 30 participants and two sessions per participant. The [event markers](https://github.com/christina109/MW_EEG_CNN) link 2,685 self-reports to 5,145 EEG windows (32 channels × 360 samples at 256 Hz). Model selection and five-fold evaluation used the same cohort, with six participants held out per fold.
+[Groningen Study A](https://gin.g-node.org/cyj.sci/mind_wandering_EEG) includes 30 participants and two sessions per participant. The [event markers](https://github.com/christina109/MW_EEG_CNN) link 2,685 self-reports to 5,145 EEG windows (32 channels × 360 samples at 256 Hz). The same report can label multiple windows.
 
 ## Example from Experiment 3
 

@@ -1,23 +1,25 @@
 """Run WanderEEG on the held-out participants in Study A."""
 
 import argparse
+import hashlib
 import itertools
+import json
 import os
 from pathlib import Path
-import json
-import hashlib
 
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import numpy as np
+import torch
+from safetensors.torch import load_file
 from scipy.io import loadmat
 from scipy.special import expit, logit
 from sklearn.metrics import roc_auc_score
-import torch
 from torch import nn
-from safetensors.torch import load_file
 
 from model import WanderEEGReadout
 from model import backbone as net
+from model.correction import correct
+from model.transport import donor_bank
 
 ROOT = Path(__file__).resolve().parent
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -90,14 +92,43 @@ def base_logits(native, embedding, fold, task, recording):
     return eta
 
 
+def pair_offsets(embedding, design, native, recording):
+    """Evaluate source projections without target labels."""
+    config = json.loads((ROOT / "model/projections.json").read_text("utf8"))
+    task, fold = design[:, 2], design[:, 9]
+    group, first, idx = np.unique(2 * recording + task, return_index=True, return_inverse=True)
+    results = {}
+    for k, cfg in config.items():
+        held = ~np.isin(fold, list(map(int, k)))
+        axis = (embedding @ cfg["direction"] - cfg["center"]) / cfg["scale"]
+        centers = np.bincount(idx, weights=axis) / np.bincount(idx)
+        for kind in (0, 1):
+            same = group % 2 == kind
+            centers[same] -= centers[same & ~held[first]].mean()
+        gamma = cfg["coefficient"][0]
+        v = np.full(len(fold), np.nan)
+        eps = np.finfo(float).eps
+        v[held] = (
+            logit(np.clip(native[k], eps, 1 - eps))
+            + gamma * axis[held]
+            + cfg["task"] * (task[held] - 0.5)
+            + cfg["context"] * gamma * centers[idx[held]] / cfg["context_scale"]
+            + cfg["content"] * axis[held]
+        )
+        results[k] = v
+    return results
+
+
 @torch.inference_mode()
-def infer(x, design, names, cache):
+def infer(x, design, names, cache, bank):
     fold, task = design[:, 9], design[:, 2]
     recording = np.r_[0, np.any(design[1:, :2] != design[:-1, :2], axis=1).cumsum()]
     weights = load_file(ROOT / "model/networks.safetensors")
     native = np.empty(len(fold))
     pools, channels, single, hidden, tree = {}, {}, {}, {}, {}
     stack = fusion_head()
+    source_weights = load_file(ROOT / "model/support.safetensors")
+    source = {}
     for n in range(1, 5):
         for excluded in itertools.combinations(range(5), n):
             src = tuple(k for k in range(5) if k not in excluded)
@@ -121,6 +152,13 @@ def infer(x, design, names, cache):
                     block[ix, kind + 1] = torch.stack(logits).mean(0).cpu().numpy()
                 pools[key] = block
             else:
+                source[key] = (
+                    load_state(stack, source_weights, key)(rows)
+                    .softmax(1)[:, 1]
+                    .cpu()
+                    .numpy()
+                    .astype(float)
+                )
                 p = np.full((len(fold), 32), np.nan)
                 p[ix] = rows[:, 1::2].cpu().numpy()
                 if n == 3:
@@ -140,7 +178,10 @@ def infer(x, design, names, cache):
                 batches.append(torch.cat([branch(v) for v in eeg.split(120)]))
             group[pair] = torch.stack(batches)
     readout = WanderEEGReadout(design, names)
-    return readout.forward(x, eta, hidden, tree, channels, single, pools), expit(eta)
+    core = readout.forward(x, eta, hidden, tree, channels, single, pools)
+    offsets = pair_offsets(cache["embedding"].astype(float), design, source, recording)
+    prediction = correct(x, design, names, core, cache, source, offsets, logit(native), bank)
+    return prediction, expit(eta)
 
 
 def main():
@@ -149,6 +190,7 @@ def main():
         "--workspace", type=Path, default=ROOT, help="Root with preprocessed Study A and upstream assets"
     )
     cli.add_argument("--inputs", type=Path, help="Fold features (default: .local/rebuilt/signals.npz)")
+    cli.add_argument("--save", type=Path, help="Also save computed probabilities in a separate .npz file")
     args = cli.parse_args()
     work = args.workspace.resolve()
     file = args.inputs or work / ".local/rebuilt/signals.npz"
@@ -165,8 +207,11 @@ def main():
     design = np.zeros_like(links)
     design[:, [0, 1, 2, 9]] = links[:, [0, 1, 2, 9]]
     with np.load(file, allow_pickle=False) as cache:
-        prediction, base = infer(x, design, names, cache)
+        prediction, base = infer(x, design, names, cache, donor_bank(links))
 
+    if args.save:
+        args.save.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(args.save, probability=prediction, base=base)
     scores = ROOT / "results/predictions.csv"
     header = scores.open(encoding="utf8").readline().strip().split(",")
     expected = np.loadtxt(

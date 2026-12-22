@@ -313,7 +313,7 @@ def aggregate():
     )
 
     def csv(d, file):
-        pd.DataFrame(d).to_csv(OUT / file, index=False, float_format="%.10g", encoding="utf-8-sig")
+        pd.DataFrame(d).to_csv(OUT / file, index=False, float_format="%.10g", encoding="utf-8-sig", lineterminator="\n")
 
     csv(sources, "sources.csv")
     all_df = pd.DataFrame(rows)
@@ -365,7 +365,7 @@ def profiles():
         data, columns=["fold1", "fold2", "fold3", "fold4", "fold5", "same_fold", "pooled"], index=MODELS
     )
     summary["positive_calls_percent"] = pred
-    summary.to_csv(OUT / "fold_profile.csv", index_label="model", encoding="utf-8-sig", float_format="%.8g")
+    summary.to_csv(OUT / "fold_profile.csv", index_label="model", encoding="utf-8-sig", float_format="%.8g", lineterminator="\n")
     plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42, "font.size": 9})
     ink, slate, rust, teal = "#163349", "#4C6675", "#B65F2F", "#00766D"
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(10, 5.55), gridspec_kw={"width_ratios": [7, 2.65]})

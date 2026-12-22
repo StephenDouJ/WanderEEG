@@ -245,8 +245,8 @@ def effects(report):
     ]:
         rows.loc[mask, "family"] = family
         rows.loc[mask, "adjusted_p"] = adjust(rows.loc[mask, "p"])
-    rows.to_csv(OUT / "effects.csv", index=False)
-    pd.DataFrame(deleted).to_csv(OUT / "leave_one_person_out.csv", index=False)
+    rows.to_csv(OUT / "effects.csv", index=False, lineterminator="\n")
+    pd.DataFrame(deleted).to_csv(OUT / "leave_one_person_out.csv", index=False, lineterminator="\n")
     return main, rows
 
 
@@ -277,7 +277,7 @@ def sensitivity(r):
     frame = pd.DataFrame(rows)
     frame["adjusted_p"] = np.nan
     frame.loc[2:, "adjusted_p"] = adjust_fdr(frame.loc[2:, "p"])
-    frame.to_csv(OUT / "sensitivity.csv", index=False)
+    frame.to_csv(OUT / "sensitivity.csv", index=False, lineterminator="\n")
     return frame
 
 
@@ -302,7 +302,7 @@ def response_sensitivity(r):
                 missing_required=(keep.timed_responses != keep.opportunities).sum(),
             )
         )
-    pd.DataFrame(support).to_csv(OUT / "response_coverage.csv", index=False)
+    pd.DataFrame(support).to_csv(OUT / "response_coverage.csv", index=False, lineterminator="\n")
     rows = []
     for label, s, adjust in [
         ("All correct", correct, False),
@@ -334,7 +334,7 @@ def response_sensitivity(r):
                     )
     frame = pd.DataFrame(rows)
     frame["exploratory_BH_18"] = adjust_fdr(frame.p)
-    frame.to_csv(OUT / "response_sensitivity.csv", index=False)
+    frame.to_csv(OUT / "response_sensitivity.csv", index=False, lineterminator="\n")
     print(pd.DataFrame(support).to_string(index=False), flush=True)
     print(frame.to_string(index=False), flush=True)
 
@@ -350,12 +350,12 @@ def maps(x, names, join, values, main, rows):
     erp["adjusted_p"] = adjust_fdr(erp.p)
     mask = (CLOCK >= 0.25) & (CLOCK < 0.6)
     assert np.isclose(erp.estimate[mask].mean(), rows.estimate.iloc[0])
-    erp.to_csv(OUT / "erp_Pz.csv", index=False)
+    erp.to_csv(OUT / "erp_Pz.csv", index=False, lineterminator="\n")
     scalp = pd.concat(
         [frame(join(values[k]), dict(channel=names, endpoint=k)) for k in ENDPOINTS], ignore_index=True
     )
     scalp["adjusted_p"] = adjust_fdr(scalp.p)
-    scalp.to_csv(OUT / "scalp.csv", index=False)
+    scalp.to_csv(OUT / "scalp.csv", index=False, lineterminator="\n")
     # Correct across all 32 × 14 × 30 cells, including electrodes omitted from the plot.
     centers = (CLOCK[:233:8] + CLOCK[127::8]) / 2
     tf = []
@@ -368,7 +368,7 @@ def maps(x, names, join, values, main, rows):
         tf.append(frame(y, dict(channel=name, ms=ti.ravel(), Hz=fi.ravel())))
     tf = pd.concat(tf, ignore_index=True)
     tf["adjusted_p"] = adjust_fdr(tf.p)
-    tf.to_csv(OUT / "time_frequency.csv", index=False)
+    tf.to_csv(OUT / "time_frequency.csv", index=False, lineterminator="\n")
     return erp, scalp, tf
 
 
@@ -400,7 +400,7 @@ def map_series(report, join, values, names, rows):
     # The 192 exploratory electrode contrasts form a separate family.
     more = tab.contrast != "Pooled"
     tab.loc[more, "bh_additional_192"] = adjust_fdr(tab.loc[more, "p"])
-    tab.to_csv(OUT / "scalp_by_task.csv", index=False)
+    tab.to_csv(OUT / "scalp_by_task.csv", index=False, lineterminator="\n")
     return tab
 
 
@@ -657,7 +657,7 @@ def run():
     for ep, region in zip(ENDPOINTS, REGIONS):
         channels = [names.index(c) for c in region.split()]
         report[ep] = join(values[ep][:, channels].mean(1))
-    report.to_csv(OUT / "report_features.csv", index=False)
+    report.to_csv(OUT / "report_features.csv", index=False, lineterminator="\n")
     response_sensitivity(report)
     print("Reports:", len(report), "people:", report.person.nunique(), flush=True)
     main, rows = effects(report)
