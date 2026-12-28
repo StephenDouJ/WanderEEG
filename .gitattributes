@@ -1,3 +1,5 @@
 * -text
-*.pdf binary
+*.npz binary
 *.safetensors binary
+*.gz binary
+*.png binary
