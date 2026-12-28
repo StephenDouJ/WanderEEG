@@ -4,16 +4,18 @@ WanderEEG predicts a mind-wandering report from EEG recorded before a thought pr
 
 ![WanderEEG model overview](docs/architecture.png)
 
-The input streams illustrate shared processing across tasks. Study A uses two tasks.
+The diagram illustrates the shared architecture. Study A uses two tasks. The task-specific readouts are detailed below.
 
 ### Study A results
 
 | Method | Accuracy | Balanced accuracy | AUROC | Precision | Recall | F1 |
 |:--|--:|--:|--:|--:|--:|--:|
 | Base | 63.013 | 58.163 | 60.422 | 52.609 | 37.247 | 43.615 |
-| **WanderEEG** | **69.291** | **66.441** | **70.876** | **61.353** | **54.150** | **57.527** |
+| **WanderEEG** | **69.504** | **66.767** | **70.966** | **61.530** | **54.960** | **58.059** |
 
 All values are percentages pooled over 5,145 held-out windows. A score above 0.5 predicts mind wandering. AUROC uses continuous scores with half credit for ties. See the [full comparison](experiment/experiment%201/pooled.csv), [fold results](experiment/experiment%201/fold.csv) and [task breakdown](experiment/experiment%201/task.csv). Model selection used this cohort, so an independent cohort is still needed to assess generalization.
+
+WanderEEG correctly classified 3,576 windows (1,086 true positives and 2,490 true negatives). There were 679 false positives and 890 false negatives. Among pairs from the same person, visit and task, AUROC was 55.510%. This [within-session measure](experiment/experiment%202/pair_auc.csv) tests how well scores distinguish moments within a recording.
 
 ### How the model works
 
@@ -21,7 +23,9 @@ All values are percentages pooled over 5,145 held-out windows. A score above 0.5
 2. [Calibration](model/correction.py). The four training folds yield four overlapping groups of three. The model pools evidence across these groups, including response timing, phase, spatial covariance and agreement among classifiers. The [VS reference bank](model/transport.py) uses reports from source participants only.
 3. [Temporal refinement](model/dynamics.py). For SART, the model compares forward and time-reversed quadratic fits within each channel, aligns their polarity within a recording and adjusts the score using local contrasts among windows with similar probabilities.
 
-The evaluation uses unlabeled windows from the same session for normalization and local comparisons. It is an offline protocol. The supplied parameters and event-order checks are specific to Study A.
+4. [Task-specific evidence](model/refinement.py). The [visual search readout](model/visual.py) measures changes in regional dependence and matches scalp maps across time. It uses templates from the training folds to estimate response amplitude and latency. The [SART readout](model/inhibition.py) combines neighborhood reconstruction, time-asymmetric patterns, slow-wave trough coverage and changes in regional connectivity. Each stage averages three source-pair projections within a pool, then averages the updates from the four pools that exclude the target fold. The fixed [projection weights and scales](model/evidence.npz) are separate from the reference predictions.
+
+The evaluation uses unlabeled windows from the same session for normalization and local comparisons. It is an offline protocol. Scores can depend on later windows in the same recording, so they should not be used as prospective alerts without a separate causal replay evaluation. The supplied parameters and event-order checks are specific to Study A.
 
 ## Requirements and installation
 

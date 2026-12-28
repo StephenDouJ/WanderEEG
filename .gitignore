@@ -61,3 +61,7 @@
 !/model/geometry.py
 !/model/dynamics.py
 !/model/transport.py
+!/model/evidence.npz
+!/model/inhibition.py
+!/model/refinement.py
+!/model/visual.py

@@ -10,6 +10,7 @@ from scipy.special import expit, logit
 from . import geometry
 from .complexity import measure
 from .dynamics import refine
+from .refinement import refine_tasks
 from .responses import (
     adjust_spatial_response,
     adjust_visit_score,
@@ -1050,4 +1051,5 @@ def correct(x, design, names, p, cache, native, offsets, native_pool_gap, bank):
         + mix_inc
         + addition
     )
-    return expit(refine(base_logit, x, design, params["temporal"], params["dynamics"]))
+    logits = refine(base_logit, x, design, params["temporal"], params["dynamics"])
+    return expit(refine_tasks(logits, x, design, names))
