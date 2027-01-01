@@ -3,7 +3,7 @@
 
 A detected lapse does not tell us whether the person will make a mistake. Here the decision is **prompt now or wait**. We ask how many future errors a fixed number of prompts can flag and how far in advance those prompts could arrive. We use chronological replay of the Sustained Attention to Response Task (SART). The feedback is the recorded behavior after a decision. No participant received the simulated prompts.
 
-**Main development result** — 111 of 176 prompts preceded a commission error. That gives 63.07% precision and covers 37.00% of the 300 eligible errors. Of those 111 warnings, 105 arrived at least two seconds before the No-Go stimulus. Mean lead time among hits was 11.84 seconds.
+**Main development result** — The policy flagged **125 of 300 eligible errors with 176 simulated prompts**. Precision was 71.02% and eligible recall was 41.67%. Of these hits, 116 came at least two seconds before the No-Go stimulus. The average lead time across hits was 11.29 seconds. Both execution routes made the same decisions at the primary budget.
 
 [Reproduction](#reproduction) · [Experimental protocol](#experimental-protocol) · [Policy](#policy) · [Baselines](#baselines) · [Results](#results) · [Scope](#scope-and-limitations)
 
@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 python verify.py
 ```
 
-This checks file hashes, recalculates metrics from 2,736 released policy decisions and 73,872 comparator decisions, recomputes paired intervals, checks ablation counts and reaggregates the deletion analysis. A successful check validates the saved outputs. Use the next commands to execute the model itself.
+The check validates the manifest, then recomputes the published tables from 5,472 policy actions, 73,872 comparator actions, control counts and six ablation traces per route. To generate predictions independently, run the EEG pipeline below.
 
 ### Obtain the public recordings and rebuild the inputs
 
@@ -31,10 +31,12 @@ python -m pip install torch==2.7.1+cu118 --index-url https://download.pytorch.or
 python -m pip install -r requirements-eeg.txt
 python ../Detection/tools/fetch.py --cohort 2020 --authors
 python prepare.py
-python main.py
+python main.py --workers 2
 ```
 
-[prepare.py](prepare.py) derives features from the BDF and behavior files. It resumes by participant. Use `python prepare.py --force` when changing raw data or encoder versions. [main.py](main.py) applies the complete frozen scoring stack to prepared signals, checks every subject, window, label, score, lead time and action against the released trace, and writes `work/replay/`. Expected pooled hit counts at 10%, 20% and 30% are **51, 111 and 138**. The reference comparison requires identical actions and an absolute score tolerance of 1e-12. Hardware and library differences can affect neural features. Newly computed tables are written before the comparison, leaving published outputs intact.
+[prepare.py](prepare.py) extracts the frozen encoder outputs, regional features and baseline-corrected waveforms from the BDF recordings. It resumes by participant. Use `python prepare.py --force` when changing recordings, the encoder or preprocessing. The waveform cache takes additional disk space and stays under `work/`.
+
+[main.py](main.py) fits the full controller on each 23-person training set, then replays the held-out stream. It writes fresh decisions and metrics to `work/replay/` before opening the published trace for comparison. It checks subject IDs, indices, labels, times, both routes and every quota, with exact action matching and absolute score tolerance 1e-12. Reproducing neural features to this precision can be hardware-sensitive. Use `--workers 1` to limit memory. Each worker constructs its own models.
 
 For an existing local installation, set these optional environment variables before running Python.
 
@@ -44,16 +46,16 @@ For an existing local installation, set these optional environment variables bef
 | `WANDEREEG_UPSTREAM` | `MW_EEG_CNN/code_matlab/pars_stfeats.mat` and optional `REVE/` | `../Detection/upstream` |
 | `WANDEREEG_CACHE` | Writable scratch directory for prepared data and reruns | `work/` |
 
-### Refit the decision layer and run the supplementary experiments
+### Refit the upstream decision head and check the supplementary tables
 
 ```sh
-python main.py --refit
+python main.py --refit --workers 2
 python supplement.py
 ```
 
-The first command re-estimates the final deferral regression, stopping values, auxiliary cutoff and local calibration using the 23 training participants of each fold. It stores outputs in `work/refit/`. [supplement.py](supplement.py) recomputes the alternative gates and conditional training-person deletions. Both commands keep the earlier scoring components and their training reference distributions frozen. The fold files in [checkpoints](checkpoints/) include these fitted quantities and the out-of-person Medformer evidence aligned by decision index. They contain no saved final test decisions used by the predictor. Evaluation labels and reference actions are read separately for scoring and verification.
+Both modes of `main.py` train the budget controllers. The optional `--refit` also estimates the upstream deferral regression, stopping values, auxiliary cutoff and calibration from the training side of each split. The resulting traces are written to `work/refit/`. The earlier feature models, training reference distributions and out-of-person auxiliary Medformer scores are supplied in [checkpoints](checkpoints/). To regenerate the latter, see [Run the comparators](#run-the-comparators). These inputs are specific to the study folds and original recording order. The evaluation does not require a private experiment directory, a saved final test action, or model selection on the evaluation labels.
 
-This is a **frozen-model reproduction** with an optional refit of its final layer. It does not rerun the development search or train all upstream estimators from scratch. Checkpoints are specific to the 24 folds and the SART recording order. The policy should not be used as a general-purpose deployment checkpoint for unseen subjects.
+[supplement.py](supplement.py) reaggregates the released comparison, ablation and paired-interval tables into `work/supplement/`. It does not retrain the comparators.
 
 ## Experimental protocol
 
@@ -70,14 +72,18 @@ Each group of nine stimuli contains eight Go trials (trigger 44) and one No-Go (
 
 A warning is a hit when the participant incorrectly presses on the No-Go trial in `[j,j+9)`. The position of that No-Go, the response, and the time to it are hidden when choosing the action. Subsequent windows may use previously observed outcomes. Outcome intervals do not overlap, so an error can earn credit once. There are 369 recorded commission errors, of which 300 have an eligible preceding decision. The other 69 count only in full-session coverage.
 
-Lead time is the No-Go **stimulus onset** minus the onset of the last completed stimulus minus 2.1 seconds. This includes a fixed allowance for observing a response and excludes additional live-system latency. A prompt is a simulated allocation of one unit. Each person's quota is `round(n × budget / 100)` with Python rounding and known number of opportunities `n`. The primary budget is 20%. The replay also evaluates 10% and 30% using the same scores and changing the outer allocation. Individual rounding gives 88, 176 and 280 prompts across the cohort.
+Lead time is the No-Go **stimulus onset** minus the onset of the last completed stimulus minus 2.1 seconds. This includes a fixed allowance for observing a response and excludes additional live-system latency. A prompt is a simulated allocation of one unit. Each person's quota is `round(n × budget / 100)` with Python rounding and known number of opportunities `n`. The primary budget is 20%. The replay also evaluates 10% and 30% using the same ranking scores and changing the available slots. Individual rounding gives 88, 176 and 280 prompts across the cohort.
 
 ## Policy
 
+The [controller walkthrough](controller/README.md) maps each computation to its source and explains the learning targets. The decision compares the value of a warning now with the value of the future opportunity it would displace. The controller learns from recorded trajectories. It can change its own quota state, but no action changes the recorded EEG or behavior.
+
 1. **Collect completed-trial evidence.** Read 32 channels at 512 Hz. Apply an average reference and a forward 0.5–40 Hz fourth-order Butterworth bandpass. Extract 720 samples starting 205 samples before each onset, resample to 360 samples at 256 Hz and subtract the average of samples 51–102. The frozen [encoder](../Detection/model/backbone.py) and [projection parameters](../Detection/model/base.json) produce a 512-dimensional representation and five evidence axes. Regional waveforms and response-aligned motor features are also retained. Only completed trials contribute to a decision.
 2. **Estimate risk in context.** The [history model](model/eeg_history.py) combines behavior, the current run of Go trials, representation changes and prior errors. The scoring stack evaluates waveform timing, similar training histories and motor asymmetry. It updates evidence relative to the participant's observed history. The resulting score ranks opportunities. It is not a calibrated probability that a prompt will help.
-3. **Choose whether to defer.** The [final policy](model/policy.py) compares a candidate prompt with the value of saving a slot. Training simulates suppressing eligible alarms and measures the difference between the later and original error labels. The [fit](model/fit.py) balances people and shared replacement windows, uses ridge regularization and checks the minimum predicted gain across leave-one-training-person-out fits. For the first eligible positive-gain proposal ahead of budget pace, a Medformer score at or above the training median protects the original alert. Otherwise the policy can defer one slot and later release it using an empirical stopping value.
-4. **Allocate and observe.** [Allocation](model/common.py) uses the training reference scores to value waiting. With `h` opportunities and `k` slots left, compare the current score against `V(h−1,k) − V(h−1,k−1)`. The table averages the better of spending or waiting over training scores. Spend when all remaining positions are required, stop when no slots remain. Internal score corrections use a 20% reference. Reobserve the recorded next group and update history. This is finite-horizon decision learning on logged outcomes. No causal treatment reward was observed.
+3. **Construct an anchor schedule.** The [input head](model/policy.py) and [stopping critics](controller/prefix.py) estimate the value of waiting from training participants. Short and long horizon estimates, physiological context, costs of forced decisions and predicted return from replacing an alert supply a reference schedule. The [execution order](controller/__init__.py) lists the fitted dependencies. Their outputs stay in memory within a single fold.
+4. **Learn the marginal value of a slot.** At each legal state, [horizon.py](controller/horizon.py) records the remaining opportunities and quota, the anchor action, and the cost of the marginal future opportunity. A training-only backward pass identifies the later opportunity that changes when one slot is consumed. The two returns are the difference in recorded hits and the difference in hits at least two seconds early. The [critic](controller/marginal.py) fits residuals after subtracting the predicted score gap. Two hidden layers with 32 and 16 units, three internal participant groups and two initializations give six predictions on the held-out person. Only training targets use later outcomes.
+5. **Decide when to advance a prompt.** The [policy](controller/policy.py) matches a state in the 30% budget at the same instant and in the same class of displaced opportunities, using the nearest marginal price. It keeps the actual budget's price. A change must have positive estimated advantage on both returns after subtracting ensemble spread. On the anchor path it can advance a warning. Once ahead of schedule it decides when to restore the quota balance. The policy enforces exact counts at exhaustion and when all remaining slots must be used.
+6. **Report two execution routes.** [Ranking](controller/ranking.py) transfers a score from the long-horizon model. [Projection](controller/forced.py) adjusts scores at the primary budget against training-derived thresholds. **WanderEEG** uses the same finite-horizon [allocator](model/common.py) as the comparators. **WanderEEG-direct** executes the learned decisions for each quota. They share one ranking score, so their rank metrics are identical. The decision metrics can differ at other budgets.
 
 ## Baselines
 
@@ -85,7 +91,7 @@ Five methods were adapted from author repositories. Their published benchmarks h
 
 | Comparator | What is evaluated here |
 |---|---|
-| [Medformer](https://github.com/DL4mHealth/Medformer) | Multi-scale medical time-series classifier with patches of 1, 3 and 5 trials. Truncate one unpaired cosine for the odd sequence length. Its 558-feature fold scores are also auxiliary evidence in the final policy. |
+| [Medformer](https://github.com/DL4mHealth/Medformer) | Multi-scale medical time-series classifier with patches of 1, 3 and 5 trials. Truncate one unpaired cosine for the odd sequence length. Its 558-feature fold scores are also auxiliary evidence in the scoring stack. |
 | [ROAMM-RF](https://github.com/GlassBrainLab/ROAMM) | The reading mind-wandering project's random forest pipeline on flattened nine-trial input. Standardization, 95% PCA and 200 trees. No eye tracking is supplied. |
 | [EEG-Deformer](https://github.com/yi-ding-cs/EEG-Deformer) | Convolutional transformer with features as channels and trials as the time axis. Kernel 3, 16 kernels, one layer and two heads. |
 | [TLS-GRU](https://github.com/ratschlab/tls) | One 32-unit GRU with temporal label smoothing. Only training targets use the distance to the error, with bounds 1 and 10 trials and exponential parameter 0.1. |
@@ -144,7 +150,7 @@ Percentages except counts and seconds. Each family below uses its highest develo
 | TimesNet (534) | 59 | 33.52 | 19.67 | 47.12 | 24.79 | 60.75 | 50.27 | 39.58 | 117 | 10.74 |
 | Fast RT (3) | 59 | 33.52 | 19.67 | 51.58 | 24.79 | 60.75 | 50.27 | 39.09 | 117 | 11.49 |
 | Go run | 64 | 36.36 | 21.33 | 53.63 | 26.89 | 61.84 | 51.52 | 37.33 | 112 | 11.07 |
-| **WanderEEG** | **111** | **63.07** | **37.00** | **68.90** | **46.64** | **72.15** | **63.19** | **53.89** | **65** | **11.84** |
+| **WanderEEG** | **125** | **71.02** | **41.67** | **75.41** | **52.52** | **75.22** | **66.67** | **66.65** | **51** | **11.29** |
 
 For a fixed input width of **558**, the external models obtained the following results. Compare these rows when the baseline feature set must be identical.
 
@@ -158,38 +164,30 @@ For a fixed input width of **558**, the external models obtained the following r
 
 ### Budget trade-off
 
-| Budget | Prompts | Hits | False prompts | Precision | Eligible recall | Full coverage | F1 | Accuracy | BA | Hits ≥2 s | Lead (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10% | 88 | 51 | 37 | 57.95 | 17.00 | 13.82 | 26.29 | 68.64 | 55.48 | 48 | 12.13 |
-| **20%** | **176** | **111** | **65** | **63.07** | **37.00** | **30.08** | **46.64** | **72.15** | **63.19** | **105** | **11.84** |
-| 30% | 280 | 138 | 142 | 49.29 | 46.00 | 37.40 | 47.59 | 66.67 | 61.40 | 129 | 11.48 |
+| Execution | Budget | Prompts | Hits | False prompts | Precision | Eligible recall | Full coverage | F1 | Accuracy | BA | Hits ≥2 s | Lead (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Allocator | 10% | 88 | 62 | 26 | 70.45 | 20.67 | 16.80 | 31.96 | 71.05 | 58.21 | 57 | 11.20 |
+| Allocator | 20% | 176 | 125 | 51 | 71.02 | 41.67 | 33.88 | 52.52 | 75.22 | 66.67 | 116 | 11.29 |
+| Allocator | 30% | 280 | 156 | 124 | 55.71 | 52.00 | 42.28 | 53.79 | 70.61 | 65.87 | 143 | 10.96 |
+| Direct | 10% | 88 | 54 | 34 | 61.36 | 18.00 | 14.63 | 27.84 | 69.30 | 56.22 | 51 | 11.64 |
+| Direct | 20% | 176 | 125 | 51 | 71.02 | 41.67 | 33.88 | 52.52 | 75.22 | 66.67 | 116 | 11.29 |
+| Direct | 30% | 280 | 141 | 139 | 50.36 | 47.00 | 38.21 | 48.62 | 67.32 | 62.14 | 130 | 11.22 |
 
-Moving from 20% to 30% adds 104 prompts and 27 hits, with 77 additional false prompts. Within-person AUROC is 68.90%, macro AUROC 68.39% and macro AP 53.89% at each operating point because the ranking scores are unchanged.
+For the common allocator, moving from 20% to 30% adds 104 prompts, 31 hits and 73 false prompts. At all operating points within-person AUROC is 75.41%, macro AUROC 76.54% and macro AP 66.65%.
 
 ### How to read the metrics
 
-- Precision = hits / prompts. Eligible recall = hits / 300. Full coverage = hits / 369. The primary confusion counts are 111 true positives, 65 false positives, 189 false negatives and 547 true negatives.
+- Precision = hits / prompts. Eligible recall = hits / 300. Full coverage = hits / 369. The primary confusion counts are 125 true positives, 51 false positives, 175 false negatives and 561 true negatives.
 - F1 is the harmonic mean of precision and eligible recall. Accuracy is correct window decisions / 912. BA is the mean of sensitivity and specificity. With a fixed quota, these metrics are coupled through the hit count.
-- Within-person AUROC pools correctly ordered positive–negative pairs from the same person, giving half credit for ties. The main score is 4,696 / 6,816. Macro AUROC and average precision (AP) weight each participant equally. Mean lead time includes correct warnings only. A false prompt means no recorded target error in that window. It does not measure subjective annoyance.
-- [Paired uncertainty](results/confidence_intervals.csv) uses 10,000 participant-level bootstrap resamples with seed 36. Relative to Medformer (558), the policy gained 41 hits at the same quota. Precision rose 23.30 percentage points (95% interval 14.53–32.42), eligible recall rose 13.67 points (8.24–20.75). Eighteen participants gained hits, five tied and one lost hits. These intervals do not account for repeated development selection.
+- Within-person AUROC pools correctly ordered positive–negative pairs from the same person, giving half credit for ties. The main score is 5,140 / 6,816. Macro AUROC and average precision (AP) weight each participant equally. Mean lead time includes correct warnings only. A false prompt means no recorded target error in that window. It does not measure subjective annoyance.
+- [Paired uncertainty](results/confidence_intervals.csv) uses 10,000 participant-level bootstrap resamples with seed 36. Compared with Medformer (558), there were 55 more hits under the same quota. Precision increased by 31.25 percentage points (95% interval 21.91–40.56), eligible recall by 18.33 points (12.46–25.81). Twenty-one participants gained hits, two tied and one lost hits.
 
 ### What did the final decision rule change?
 
-| Gate variant | Hits | Within AUROC (%) |
-|---|---:|---:|
-| Before the final deferral adjustment | 110 | 68.81 |
-| Median auxiliary score (released policy) | 111 | 68.90 |
-| Auxiliary policy vote | 111 | 68.96 |
-| Core score | 110 | 68.84 |
-| Both auxiliary and core criteria | 110 | 68.81 |
-| No auxiliary veto | 110 | 68.88 |
-| Historical error rate | 111 | 68.96 |
-
-The released gate moved one false prompt to a later hit. That gain came from one participant. Two alternatives tied the hit count. In the conditional stability check, removing one person's training supervision at a time yielded 111 hits in 17 runs and 110 in seven. The upstream scores and calibration population stayed fixed. This checks sensitivity to training supervision, not generalization to independent participants.
+The [six ablations](results/ablation.csv) use the same folds and budgets. At 20%, the anchor, reranked anchor, two-sided policy and one-slot advance cap each hit 124 errors. Delay alone hit 123. Keeping the original ranking with the new actions hit 125, with within-person AUROC of 75.04% versus 75.41% for the released score. Relative to the anchor, four replacements gained two hits and lost one. Only one participant had a net gain. The improvement in hit count is small and may be sensitive to the training split.
 
 ## Scope and limitations
 
-The study tests **advance warning under a prompt budget**. It cannot estimate a treatment effect, establish whether every error involved mind wandering, or show how long recovery would take. The recorded trajectory is replayed unchanged after each simulated decision. The score is tuned on a development cohort with known opportunity counts. The reserved participants have no reported performance here. The external models were adapted to this task, so the comparisons do not establish a published intervention benchmark record.
+The same 24 development participants were used repeatedly to select the architecture and decision rule. The paired intervals describe this cohort and omit selection uncertainty. Independent evaluation is still needed. The study tests **advance warning under a prompt budget**. It cannot estimate a treatment effect, establish whether every error involved mind wandering, or show how long recovery would take. The recorded trajectory is replayed unchanged after each simulated decision. The score is tuned on a development cohort with known opportunity counts. The reserved participants have no reported performance here. The external models were adapted to this task, so the comparisons do not establish a published intervention benchmark record.
 
 [Complete result index](results/README.md) · [Fold inputs](protocol.py) · [Metric definitions](metrics.py) · [Verification](verify.py)
-

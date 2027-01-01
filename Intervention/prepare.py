@@ -42,9 +42,9 @@ for name in rep.SHA256:
         shutil.copyfile(ASSETS / "REVE" / name, p)
 torch.manual_seed(36)
 net.DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-names = loadmat(ASSETS / "MW_EEG_CNN/code_matlab/pars_stfeats.mat", simplify_cells=True)[
-    "chans"
-].tolist()
+names = loadmat(
+    ASSETS / "MW_EEG_CNN/code_matlab/pars_stfeats.mat", simplify_cells=True
+)["chans"].tolist()
 model, pos = rep.load_window_encoder(names)
 model = model.to(net.DEVICE)
 pos = pos.to(net.DEVICE)
@@ -60,7 +60,9 @@ def extract(p):
         data / f"eeg/sub{p}.bdf", include=ch + ["Status"], preload=False, verbose=False
     )
     assert raw.info["sfreq"] == 512
-    events = mne.find_events(raw, mask=255, uint_cast=True, shortest_event=1, verbose=False)
+    events = mne.find_events(
+        raw, mask=255, uint_cast=True, shortest_event=1, verbose=False
+    )
     events = events[np.isin(events[:, 2], [33, 44])]
     np.testing.assert_array_equal(events[:, 2], d.trigger)
     t = events[:, 0]
@@ -73,13 +75,19 @@ def extract(p):
     x = x[:, (t - start - 205)[:, None] + np.arange(720)].transpose(1, 0, 2)
     x = resample_poly(x, 1, 2, axis=-1)
     x = ((x - x[:, :, 51:103].mean(axis=2, keepdims=True)) * 1e6).astype("float32")
+    np.save(CACHE / "signals" / f"{p}.npy", x, allow_pickle=False)
     with torch.inference_mode():
         emb = np.vstack(
-            [net.encode_window_views(x[j : j + 32], [model], pos)[0] for j in range(0, len(d), 32)]
+            [
+                net.encode_window_views(x[j : j + 32], [model], pos)[0]
+                for j in range(0, len(d), 32)
+            ]
         )
     axes = np.stack(
         [
-            (emb @ c["direction"] - c["center"]) / c["scale"] * (c["coefficient"][0] + c["content"])
+            (emb @ c["direction"] - c["center"])
+            / c["scale"]
+            * (c["coefficient"][0] + c["content"])
             for c in params
         ],
         axis=1,
@@ -90,8 +98,23 @@ def extract(p):
 
     ms = (2 * np.arange(360) - 205) * 1000 / 512
     for key, regions in [
-        ("erp", ["Fz FC1 FC2 Cz", "Cz CP1 CP2 Pz", "P3 Pz P4 O1 Oz O2", "Fp1 Fp2 AF3 AF4"]),
-        ("motor", ["C3", "C4", "FC1", "FC2", "CP1", "CP2", "Fz FC1 FC2 Cz", "Fp1 Fp2 AF3 AF4"]),
+        (
+            "erp",
+            ["Fz FC1 FC2 Cz", "Cz CP1 CP2 Pz", "P3 Pz P4 O1 Oz O2", "Fp1 Fp2 AF3 AF4"],
+        ),
+        (
+            "motor",
+            [
+                "C3",
+                "C4",
+                "FC1",
+                "FC2",
+                "CP1",
+                "CP2",
+                "Fz FC1 FC2 Cz",
+                "Fp1 Fp2 AF3 AF4",
+            ],
+        ),
     ]:
         index = [[names.index(c) for c in region.split()] for region in regions]
         erp = np.stack([x[:, ii].mean(1) for ii in index], 1)
@@ -100,11 +123,13 @@ def extract(p):
 
 
 if __name__ == "__main__":
-    for name in ("erp", "motor"):
+    for name in ("erp", "motor", "signals"):
         (CACHE / name).mkdir(exist_ok=True)
     for p in DEV:
-        if "--force" in sys.argv or not all(
-            (CACHE / q / f"{p}.npz").exists() for q in ("", "erp", "motor")
+        if (
+            "--force" in sys.argv
+            or not (CACHE / "signals" / f"{p}.npy").is_file()
+            or not all((CACHE / q / f"{p}.npz").exists() for q in ("", "erp", "motor"))
         ):
             extract(p)
     from protocol import dataset

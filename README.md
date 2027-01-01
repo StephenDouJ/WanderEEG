@@ -6,7 +6,7 @@ WanderEEG investigates two linked questions. Can EEG distinguish moments when so
 | Module | Data and prediction target | Development result | Reproduce |
 |---|---|---|---|
 | [Detection](Detection/README.md) | Groningen Study A. Predict a thought-probe report during SART or visual search. | 69.504% accuracy, 66.767% balanced accuracy, 70.966% AUROC on 5,145 windows | [Scores and experiments](Detection/README.md#reproducing-the-experiments) |
-| [Intervention](Intervention/README.md) | Groningen Study B. Choose when to flag an upcoming No-Go commission error in SART. | 111 correct warnings in 176 prompts, 63.07% precision, 37.00% eligible-event recall, 11.84 s mean lead time | [Protocol and results](Intervention/README.md#experimental-protocol) |
+| [Intervention](Intervention/README.md) | Groningen Study B. Choose when to flag an upcoming No-Go commission error in SART. | 125 correct warnings in 176 prompts, 71.02% precision, 41.67% eligible-event recall, 11.29 s mean lead time | [Protocol and results](Intervention/README.md#experimental-protocol) |
 
 ## How the two modules connect
 
